@@ -5,16 +5,15 @@
 #include <DIYables_LCD_I2C.h>
 
 // Pins
-static const int fanPin = 0;           // DRV8871 IN1
 static const int thermoSO = 1;
 static const int thermoCS = 3;
 static const int thermoSCK = 4;
-static const int servoPin = 5;         // via level shifter
-static const int lcdSDA = 6;           // via level shifter
-static const int lcdSCL = 7;           // via level shifter
-static const int beeperPin = 10;       // via level shifter, beeps when LOW
-static const int switchClosePin = 20;  // LOW when the switch is in "close"
-static const int switchOpenPin = 21;   // LOW when the switch is in "open", 1 kOhm in series
+static const int beeperPin = 21;       // level shifter LV1/HV1, beeps when LOW
+static const int servoPin = 20;        // level shifter LV2/HV2
+static const int lcdSCL = 10;          // level shifter LV3/HV3
+static const int lcdSDA = 7;           // level shifter LV4/HV4
+static const int switchClosePin = 5;   // ModeSwitch pin 3, LOW when the switch is in "close"
+static const int switchOpenPin = 6;    // ModeSwitch pin 1, LOW when the switch is in "open"
 
 // Servo angles for fully closed and fully open
 static const int servoClosedAngle = 0;
@@ -23,35 +22,19 @@ static const int servoOpenAngle = 90;
 // Auto mode: servo fully open below 100 C, fully closed above 400 C
 static const float servoOpenTemp = 100;
 static const float servoCloseTemp = 400;
-// Fan off below 50 C, full speed at 300 C
-static const float fanStartTemp = 50;
-static const float fanFullTemp = 300;
-// The motor doesn't start below this PWM duty, so once the fan is on it runs at fanMinDuty-100 %
-static const float fanMinDuty = 35;
-// Beep while the servo is fully open and the temperature has dropped by at least
-// dropThreshold C over the last DROP_WINDOW seconds
-static const int DROP_WINDOW = 300;
-static const float dropThreshold = 10;
 
 enum Mode { MODE_CLOSE, MODE_AUTO, MODE_OPEN };
 static const char *MODE_NAMES[] = {"CLOSE", "AUTO", "OPEN"};
 
 MAX6675 thermocouple(thermoSCK, thermoCS, thermoSO);
 Servo servo1;
-ESP32PWM fanPwm;
 DIYables_LCD_I2C *lcd = nullptr;
 
 float temperature = NAN;
 Mode mode = MODE_AUTO;
 int servoPercent = 100;  // 0 = closed, 100 = open
-int fanPercent = 0;
 
 unsigned long lastTempRead = 0;
-
-// Readings from the last DROP_WINDOW seconds, one per second
-float tempHistory[DROP_WINDOW];
-int tempHistoryCount = 0;
-int tempHistoryIndex = 0;
 unsigned long lastDisplayUpdate = 0;
 
 Mode pendingMode = MODE_AUTO;
@@ -68,7 +51,7 @@ Mode readSwitch() {
   return MODE_AUTO;
 }
 
-// Recalculates servo and fan from the mode and temperature; keeps the last values on a sensor error
+// Recalculates the servo from the mode and temperature; keeps the last value on a sensor error
 void updateOutputs() {
   if (mode == MODE_CLOSE) {
     servoPercent = 0;
@@ -78,31 +61,11 @@ void updateOutputs() {
     servoPercent = lroundf(100 * (1 - ramp(temperature, servoOpenTemp, servoCloseTemp)));
   }
   servo1.write(servoClosedAngle + (servoOpenAngle - servoClosedAngle) * servoPercent / 100);
-
-  if (!isnan(temperature)) {
-    float speed = ramp(temperature, fanStartTemp, fanFullTemp);
-    fanPercent = speed == 0 ? 0 : lroundf(fanMinDuty + (100 - fanMinDuty) * speed);
-  }
-  fanPwm.writeScaled(fanPercent / 100.0);
 }
 
-// Stores the reading and returns true if it is dropThreshold lower than DROP_WINDOW seconds ago
-bool recordTemperature(float t) {
-  float oldest = tempHistory[tempHistoryIndex];  // the slot about to be overwritten
-  bool full = tempHistoryCount == DROP_WINDOW;
-  tempHistory[tempHistoryIndex] = t;
-  tempHistoryIndex = (tempHistoryIndex + 1) % DROP_WINDOW;
-  if (!full) tempHistoryCount++;
-  return full && oldest - t >= dropThreshold;
-}
-
-bool temperatureDropping = false;
-
-// Beeps 0.5 s on / 0.5 s off while needed
+// Beeps 0.5 s on / 0.5 s off while the sensor reports an error
 void updateBeeper() {
-  bool sensorError = isnan(temperature);
-  bool openAndDropping = servoPercent == 100 && temperatureDropping;
-  bool on = (sensorError || openAndDropping) && (millis() / 500) % 2 == 0;
+  bool on = isnan(temperature) && (millis() / 500) % 2 == 0;
   digitalWrite(beeperPin, on ? LOW : HIGH);
 }
 
@@ -112,14 +75,12 @@ void printLine(int row, const String &text) {
   for (int i = text.length(); i < 20; i++) lcd->print(' ');
 }
 
-// 20x4 display: temperature, servo, fan and mode on separate rows
+// 20x4 display: temperature, servo and mode on separate rows
 void updateDisplay() {
   if (lcd == nullptr) return;
   printLine(0, isnan(temperature) ? String("Temp   Sensor error") : "Temp   " + String(temperature, 1) + " \xDF" "C");
   printLine(1, "Servo  " + String(servoPercent) + " % open");
-  printLine(2, "Fan    " + String(fanPercent) + " %");
-  bool fireLow = servoPercent == 100 && temperatureDropping;
-  printLine(3, String("Mode   ") + MODE_NAMES[mode] + (fireLow ? "  FIRE LOW" : ""));
+  printLine(2, String("Mode   ") + MODE_NAMES[mode]);
 }
 
 // The I2C adapter is at 0x27 or 0x3F depending on the manufacturer
@@ -152,8 +113,6 @@ void setup() {
   mode = pendingMode = readSwitch();
 
   servo1.attach(servoPin);
-  fanPwm.attachPin(fanPin, 20000, 10);
-  fanPwm.writeScaled(0);
 
   setupDisplay();
 
@@ -177,11 +136,9 @@ void loop() {
   if (lastTempRead == 0 || millis() - lastTempRead >= 1000) {
     lastTempRead = millis();
     temperature = thermocouple.readCelsius();
-    temperatureDropping = recordTemperature(temperature);
     updateOutputs();
-    Serial.printf("temperature %.2f C, mode %s, servo %d %%, fan %d %%%s\n",
-                  temperature, MODE_NAMES[mode], servoPercent, fanPercent,
-                  temperatureDropping ? ", dropping" : "");
+    Serial.printf("temperature %.2f C, mode %s, servo %d %%\n",
+                  temperature, MODE_NAMES[mode], servoPercent);
   }
 
   if (millis() - lastDisplayUpdate >= 500) {
