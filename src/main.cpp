@@ -10,8 +10,8 @@ static const int thermoCS = 3;
 static const int thermoSCK = 4;
 static const int beeperPin = 21;       // level shifter LV1/HV1, beeps when LOW
 static const int servoPin = 20;        // level shifter LV2/HV2
-static const int lcdSCL = 10;          // level shifter LV3/HV3
-static const int lcdSDA = 7;           // level shifter LV4/HV4
+static const int lcdSCL = 7;          // level shifter LV3/HV3
+static const int lcdSDA = 10;           // level shifter LV4/HV4
 static const int switchClosePin = 5;   // ModeSwitch pin 3, LOW when the switch is in "close"
 static const int switchOpenPin = 6;    // ModeSwitch pin 1, LOW when the switch is in "open"
 
