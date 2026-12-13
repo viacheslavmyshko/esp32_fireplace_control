@@ -8,7 +8,6 @@
 static const int thermoSO = 1;
 static const int thermoCS = 3;
 static const int thermoSCK = 4;
-static const int beeperPin = 21;       // level shifter LV1/HV1, beeps when LOW
 static const int servoPin = 20;        // level shifter LV2/HV2
 static const int lcdSCL = 7;          // level shifter LV3/HV3
 static const int lcdSDA = 10;           // level shifter LV4/HV4
@@ -63,12 +62,6 @@ void updateOutputs() {
   servo1.write(servoClosedAngle + (servoOpenAngle - servoClosedAngle) * servoPercent / 100);
 }
 
-// Beeps 0.5 s on / 0.5 s off while the sensor reports an error
-void updateBeeper() {
-  bool on = isnan(temperature) && (millis() / 500) % 2 == 0;
-  digitalWrite(beeperPin, on ? LOW : HIGH);
-}
-
 void printLine(int row, const String &text) {
   lcd->setCursor(0, row);
   lcd->print(text);
@@ -103,10 +96,6 @@ void setupDisplay() {
 void setup() {
   Serial.begin(115200);
   Serial.println("Fireplace regulator starts");
-
-  // Set HIGH before enabling the output so the beeper doesn't click on boot
-  digitalWrite(beeperPin, HIGH);
-  pinMode(beeperPin, OUTPUT);
 
   pinMode(switchClosePin, INPUT_PULLUP);
   pinMode(switchOpenPin, INPUT_PULLUP);
@@ -145,6 +134,4 @@ void loop() {
     lastDisplayUpdate = millis();
     updateDisplay();
   }
-
-  updateBeeper();
 }
