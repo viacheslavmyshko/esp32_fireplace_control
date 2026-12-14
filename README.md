@@ -50,7 +50,7 @@
 
 Параметри задаються константами на початку [src/main.cpp](src/main.cpp):
 
-- `servoClosedAngle`, `servoOpenAngle` — кути сервоприводу для закритої та відкритої заслінки (зараз 0° і 90°);
+- `servoClosedAngle`, `servoOpenAngle` — кути сервоприводу для закритої та відкритої заслінки (зараз 0° і 90°); підібрати їх допомагає [утиліта налаштування сервоприводу](helpers/readme_servo_setup.md);
 - `servoOpenTemp`, `servoCloseTemp` — межі температури для режиму `AUTO` (зараз 100 °C і 400 °C).
 
 ## Збирання та прошивка
@@ -62,5 +62,14 @@ pio run                  # зібрати
 pio run -t upload        # прошити
 pio device monitor       # серійний монітор
 ```
+
+У [platformio.ini](platformio.ini) є два середовища:
+
+| Середовище | Що прошиває |
+|------------|-------------|
+| `main_controller` | основна прошивка з [src/main.cpp](src/main.cpp); вибирається за замовчуванням (`default_envs`) |
+| `servo_setup` | утиліта для підбору кутів сервоприводу, див. [helpers/readme_servo_setup.md](helpers/readme_servo_setup.md) |
+
+Команди без `-e` працюють з `main_controller`. Для утиліти: `pio run -e servo_setup -t upload`. У VS Code середовище вибирається в рядку стану PlatformIO внизу, поруч із кнопками ✓ (Build) і → (Upload).
 
 На платі Super Mini немає USB-UART мікросхеми, тому серійний порт працює через вбудований USB ESP32-C3.

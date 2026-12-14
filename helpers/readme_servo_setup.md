@@ -19,12 +19,14 @@
 
 ## Як прошити
 
-З кореня проєкту зберіть і прошийте цей файл замість основного `src/`:
+Для утиліти в [platformio.ini](../platformio.ini) є окреме середовище `servo_setup`. Прошити з кореня проєкту:
 
 ```sh
-PLATFORMIO_SRC_DIR=helpers pio run -t upload
+pio run -e servo_setup -t upload
 pio device monitor    # за бажанням: серійний монітор
 ```
+
+Або кнопками PlatformIO у VS Code: у рядку стану внизу натисніть на назву середовища (`Default (esp32_fireplace_control)`), виберіть `env:servo_setup` і натисніть → (Upload). Ще можна на бічній панелі PlatformIO відкрити **Project Tasks → servo_setup → Upload**.
 
 ## Як налаштувати
 
@@ -44,6 +46,8 @@ pio device monitor    # за бажанням: серійний монітор
    ```sh
    pio run -t upload
    ```
+
+   У VS Code спершу поверніть у рядку стану середовище `Default` (або `env:main_controller`), бо вибране середовище запам'ятовується, і лише потім натисніть →.
 
 Значення не зберігаються в пам'яті плати: після перезавантаження утиліта знову стартує з 0° і 90°. Тому запишіть кути до того, як вимкнете живлення.
 
