@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Серво → тяга → заслінка</title>
+<meta name="claude:search" content="Інтерактивний калькулятор шарнірного чотириланковика: сервопривід через тягу повертає заслінку, як навіска трактора. Осі та точки кріплення тяги можна перетягувати мишкою, повзунок повертає серво на X градусів, а сторінка показує кут повороту заслінки, кут передачі та графік. Схоже на аплет GeoGebra або симулятор механізмів.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#15181c,#e8ecf0);--mute:light-dark(#5d6670,#97a2ad);--line:light-dark(#dfe3e8,#26303a);--grid:light-dark(#eef1f4,#18212a);--servo:light-dark(#1f4fd1,#6e95ff);--flap:light-dark(#e2611d,#ff8a4c);--rod:light-dark(#15181c,#e8ecf0);--panel:light-dark(#f3f5f8,#161d24);--bad:light-dark(#c4122f,#ff6b7f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:700}
+h2{font-size:20px;margin:0 0 10px}
+.wrap{max-width:1240px;margin:0 auto;padding:20px 16px 40px}
+.num{font-family:"IBM Plex Mono",ui-monospace,monospace}
+input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+input:focus-visible,button:focus-visible{outline:3px solid var(--servo);outline-offset:2px}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<style>
+header p{margin:0;color:var(--mute);max-width:70ch}
+.main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;margin-top:18px}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.stagewrap{position:relative;align-self:start}
+.zoom{position:absolute;left:10px;bottom:10px;display:flex;gap:6px}
+.zoom button{width:44px;padding:0;font-size:20px;line-height:1;background:var(--panel)}
+#stage{width:100%;height:clamp(340px,58vh,620px);display:block;background:var(--bg);border:1px solid var(--line);border-radius:14px;touch-action:none;user-select:none}
+.h{cursor:grab}.h:active{cursor:grabbing}
+.big{font-size:clamp(44px,7vw,72px);line-height:1;font-weight:700;color:var(--flap)}
+.side{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--panel);border-radius:14px;padding:16px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.lab{font-size:14px;color:var(--mute)}
+input[type=range]{padding:0;border:0;accent-color:var(--servo);height:44px;background:none}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;margin-top:10px}
+.stats b{display:block;font-size:20px}
+.f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.f label{font-size:13px;color:var(--mute)}
+.warn{color:var(--bad);font-weight:600;min-height:1.5em;margin:6px 0 0}
+.chk{display:flex;gap:8px;align-items:center;min-height:44px;font-size:15px}
+.chk input{width:20px;height:20px}
+.ang{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:8px 10px;align-items:center}
+.ang .lab{font-size:13px}
+input[readonly]{background:var(--panel);border-style:dashed}
+</style>
+<header>
+<h1>Серво → тяга → заслінка</h1>
+<p>Задайте довжини важелів і кути заслінки «закрито»/«відкрито», а тоді перетягуйте вісь серво (великий синій кружок). Вісь заслінки нерухома, в точці (0, 0). Калькулятор сам підбирає довжину тяги з найкращою передачею і рахує кути серво. Хід серво між «закрито» і «відкрито» — не більше 180°, а важіль на валу можна насадити в будь-якому положенні. Повзунок рухає серво лише в межах цього ходу.</p>
+</header>
+<div class="main">
+<div class="stagewrap">
+<svg id="stage" aria-label="Схема механізму"></svg>
+<div class="zoom"><button id="zin" aria-label="Збільшити" title="Збільшити">+</button><button id="zout" aria-label="Зменшити" title="Зменшити">−</button><button id="home" aria-label="Показати весь механізм" title="Показати весь механізм">⌂</button></div>
+</div>
+<div class="side">
+<div class="card">
+<div class="lab">Кут заслінки</div>
+<div class="big num" id="out">0°</div>
+<div class="lab" id="ratio">&nbsp;</div>
+<p class="warn" id="warn"></p>
+<label class="lab" for="x">Кут серво = <span class="num" id="xv">0°</span></label>
+<input type="range" id="x" min="0" max="0" step="0.1" value="0">
+<div class="row"><button id="goC">Закрито</button><button id="goO">Відкрито</button><button id="play">▶ Прогнати</button></div>
+<div class="stats">
+<div><span class="lab">Кут передачі</span><b class="num" id="mu">–</b></div>
+<div><span class="lab">Відстань між осями</span><b class="num" id="dd">–</b></div>
+</div>
+</div>
+<div class="card">
+<h2>Закрито / відкрито</h2>
+<div class="ang">
+<div></div><div class="lab">Кут серво, °</div><div class="lab">Кут заслінки, °</div>
+<div class="lab">Закрито</div><input id="sc" readonly tabindex="-1" aria-label="Кут серво, закрито"><input id="fc" inputmode="decimal" aria-label="Кут заслінки, закрито">
+<div class="lab">Відкрито</div><input id="so" readonly tabindex="-1" aria-label="Кут серво, відкрито"><input id="fo" inputmode="decimal" aria-label="Кут заслінки, відкрито">
+</div>
+<p class="lab" style="margin:8px 0 0">Кути заслінки задаєте ви. Кути серво й довжина тяги рахуються самі й оновлюються, коли рухаєте серво по схемі.</p>
+<p class="lab" id="travel" style="margin:8px 0 0"></p>
+<p class="warn" id="awarn"></p>
+</div>
+<div class="card">
+<h2>Розміри, мм</h2>
+<div class="f">
+<div><label for="r1">Важіль серво r₁</label><input id="r1" inputmode="decimal"></div>
+<div><label for="r2">Важіль заслінки r₂</label><input id="r2" inputmode="decimal"></div>
+<div><label for="L">Тяга L (підбирається)</label><input id="L" readonly tabindex="-1"></div>
+</div>
+<div class="f">
+<div><label for="o1x">Вісь серво x</label><input id="o1x" inputmode="decimal"></div>
+<div><label for="o1y">Вісь серво y</label><input id="o1y" inputmode="decimal"></div>
+<div></div>
+<div><label for="o2x">Вісь заслінки x (нерухома)</label><input id="o2x" readonly tabindex="-1" value="0"></div>
+<div><label for="o2y">Вісь заслінки y (нерухома)</label><input id="o2y" readonly tabindex="-1" value="0"></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+<div class="wrap" style="padding-top:0">
+<style>
+#chart{width:100%;height:280px;display:block}
+table{border-collapse:collapse;font-size:14px}
+td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--mute);font-weight:400;text-align:left}
+</style>
+<h2>Поворот заслінки залежно від кута серво</h2>
+<svg id="chart" aria-label="Графік"></svg>
+<div class="scroll"><table id="tbl"></table></div>
+<p class="lab">Довжина тяги підбирається так, щоб найменший кут передачі (між тягою й важелем заслінки) на ході від «закрито» до «відкрито» був якомога більшим. Кути серво й заслінки рахуються однаково: 0° — захід, 90° — південь, 180° — схід. Кути важелів рахуються від осі до точки кріплення тяги. Смуга на графіку — хід між «закрито» і «відкрито». Пропуск на графіку означає, що механізм у цьому положенні не збирається.</p>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const NS='http://www.w3.org/2000/svg';
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]],add=(a,b)=>[a[0]+b[0],a[1]+b[1]],mul=(a,k)=>[a[0]*k,a[1]*k];
+const len=a=>Math.hypot(a[0],a[1]),cr=(a,b)=>a[0]*b[1]-a[1]*b[0];
+const deg=r=>r*180/Math.PI,rad=d=>d*Math.PI/180;
+const norm=d=>{while(d>180)d-=360;while(d<=-180)d+=360;return d};
+// Angles of both arms: 0 = west (left), growing counterclockwise on the drawing,
+// through south (90) to east (180); shown as 0..360
+const wrap=d=>{d%=360;if(d<0)d+=360;return d>=359.95?0:d};
+const dirOf=a=>[Math.cos(rad(180+a)),Math.sin(rad(180+a))];
+const angOf=(C,P)=>wrap(deg(Math.atan2(P[1]-C[1],P[0]-C[0]))-180);
+const TRAVEL=180;  // the most the servo turns between closed and open
+
+// Inputs: axis positions, arm lengths and the wanted flap angles. The rod length
+// and the servo angles are derived from them.
+let G={O1:[-250,125],O2:[0,0],r1:40,r2:40};
+let F={fc:0,fo:90};
+try{const g=JSON.parse(localStorage.getItem('linkage-v4'));if(g&&g.O1)G=g}catch(e){}
+try{const f=JSON.parse(localStorage.getItem('linkage-flap-v2'));if(f&&f.fc!=null)F=f}catch(e){}
+const save=()=>{try{localStorage.setItem('linkage-v4',JSON.stringify(G));localStorage.setItem('linkage-flap-v2',JSON.stringify(F))}catch(e){}};
+
+// Point at distance R from C and Ln from P, on side s of the line C-P
+function circ(P,C,R,Ln,s){
+  const v=sub(P,C),d=len(v);
+  if(d<1e-9||d>R+Ln||d<Math.abs(R-Ln))return null;
+  const a=(R*R-Ln*Ln+d*d)/(2*d),h=Math.sqrt(Math.max(0,R*R-a*a)),u=mul(v,1/d);
+  return add(add(C,mul(u,a)),mul([-u[1],u[0]],s*h));
+}
+// Smaller angle between the rod and the flap arm, 0..90; 90 is the best push
+function muOf(A,B,O2){const rod=sub(B,A),arm=sub(B,O2);
+  const m=deg(Math.acos(Math.max(-1,Math.min(1,(rod[0]*arm[0]+rod[1]*arm[1])/(len(rod)*len(arm))))));return m>90?180-m:m}
+
+// Rod length with the best (largest) smallest transmission angle on the way from
+// closed to open, the servo turning straight from its closed angle to its open one
+function solve(){
+  const {O1,O2,r1,r2}=G,Bc=add(O2,mul(dirOf(F.fc),r2)),Bo=add(O2,mul(dirOf(F.fo),r2));
+  const dc=len(sub(Bc,O1)),dO=len(sub(Bo,O1));
+  const lo=Math.max(Math.abs(dc-r1),Math.abs(dO-r1)),hi=Math.min(dc+r1,dO+r1);
+  let best=null;
+  const tryL=Ln=>{for(const sd of [1,-1]){
+    const Ac=circ(Bc,O1,r1,Ln,sd),Ao=circ(Bo,O1,r1,Ln,sd);if(!Ac||!Ao)continue;
+    const sc=angOf(O1,Ac),so=angOf(O1,Ao);
+    const fs=Math.sign(cr(sub(Ac,O2),sub(Bc,O2)))||1;
+    // The arm can sit on the shaft in any position, so only the turn matters: the
+    // shorter way, at most TRAVEL degrees
+    const dl=norm(so-sc);if(Math.abs(dl)>TRAVEL)continue;
+    const n=Math.max(2,Math.ceil(Math.abs(dl)));let mn=90,B=Bc,ok=true;
+    for(let j=0;j<=n;j++){const A=add(O1,mul(dirOf(sc+dl*j/n),r1));B=circ(A,O2,r2,Ln,fs);
+      if(!B){ok=false;break}mn=Math.min(mn,muOf(A,B,O2))}
+    // The flap must really end up at the open angle, not on the other assembly
+    if(!ok||Math.abs(norm(angOf(O2,B)-F.fo))>0.5)continue;
+    if(!best||mn>best.mn)best={mn,L:Ln,A:Ac,sc,so,dl}}};
+  if(hi>lo){
+    const N=120,st=(hi-lo)/N;
+    for(let i=1;i<N;i++)tryL(lo+st*i);
+    if(best){const c=best.L;for(let i=-10;i<=10;i++)tryL(c+st*i/10)}
+  }
+  return best&&{ok:true,L:best.L,mn:best.mn,sc:best.sc,so:best.so,dl:best.dl,S:{O1,A:best.A,O2,B:Bc}};
+}
+
+// sa: servo arm angle shown; tu: how far the servo has turned from closed, 0..span()
+let sol=null,S=null,sa=0,tu=0,vb=null,drag=null,playing=false,raf=0;
+function recompute(){
+  sol=solve();
+  // Without a solution the drawing still shows the axes, the servo arm pointing west
+  // and the flap at the closed angle
+  S=sol?sol.S:{O1:G.O1,A:add(G.O1,[-G.r1,0]),O2:G.O2,B:add(G.O2,mul(dirOf(F.fc),G.r2))};
+}
+// The flap axis is fixed at the origin; a geometry saved with it elsewhere is shifted
+// whole, so the servo keeps its place relative to the flap
+if(G.O2[0]||G.O2[1]){G.O1=sub(G.O1,G.O2);G.O2=[0,0]}
+recompute();sa=sol?sol.sc:0;
+
+const ref=()=>angOf(S.O1,S.A);
+const toX=s=>s-ref();
+const r1=()=>G.r1,r2=()=>G.r2,L=()=>sol?sol.L:0;
+const side=()=>Math.sign(cr(sub(S.A,S.O2),sub(S.B,S.O2)))||1;
+function pose(x){
+  const t0=Math.atan2(S.A[1]-S.O1[1],S.A[0]-S.O1[0]),t=t0+rad(x);
+  const A=add(S.O1,[r1()*Math.cos(t),r1()*Math.sin(t)]);
+  const B=sol?circ(A,S.O2,r2(),L(),side()):null;
+  if(!B)return{A,B:null};
+  const p0=Math.atan2(S.B[1]-S.O2[1],S.B[0]-S.O2[0]),p=Math.atan2(B[1]-S.O2[1],B[0]-S.O2[0]);
+  return{A,B,d:wrap(deg(p)-180),rel:norm(deg(p-p0)),mu:muOf(A,B,S.O2)};
+}
+const flap=s=>{const q=pose(toX(s));return q.B?q.d:null};
+// The servo only turns between closed and open: span() degrees, in direction sg()
+const span=()=>sol?Math.abs(sol.dl):0,sg=()=>sol&&sol.dl<0?-1:1;
+const angAt=u=>sol?wrap(sol.sc+sg()*u):0;
+function fit(){
+  const pts=[S.O1,S.O2],rr=[r1()+12,r2()+28];
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  pts.forEach((p,i)=>{x0=Math.min(x0,p[0]-rr[i]);x1=Math.max(x1,p[0]+rr[i]);y0=Math.min(y0,p[1]-rr[i]);y1=Math.max(y1,p[1]+rr[i])});
+  const st=$('stage'),ar=st.clientWidth/st.clientHeight||1.4;
+  let w=x1-x0,h=y1-y0;const cx=(x0+x1)/2,cy=(y0+y1)/2;
+  if(w/h<ar)w=h*ar;else h=w/ar;w*=1.1;h*=1.1;
+  vb=[cx-w/2,-cy-h/2,w,h];
+}
+const P=p=>[p[0],-p[1]];
+function el(tag,at){const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);return e}
+function draw(){
+  const st=$('stage');if(!vb)fit();
+  st.setAttribute('viewBox',vb.join(' '));
+  const k=vb[2]/(st.clientWidth||600);
+  st.replaceChildren();
+  const cs=getComputedStyle(document.documentElement),c=n=>cs.getPropertyValue(n).trim();
+  const g=el('g',{});st.append(g);
+  const step=10**Math.floor(Math.log10(vb[2]/8));
+  for(let x=Math.ceil(vb[0]/step)*step;x<vb[0]+vb[2];x+=step)g.append(el('line',{x1:x,x2:x,y1:vb[1],y2:vb[1]+vb[3],stroke:c('--grid'),'vector-effect':'non-scaling-stroke'}));
+  for(let y=Math.ceil(vb[1]/step)*step;y<vb[1]+vb[3];y+=step)g.append(el('line',{y1:y,y2:y,x1:vb[0],x2:vb[0]+vb[2],stroke:c('--grid'),'vector-effect':'non-scaling-stroke'}));
+  const sw=w=>({'stroke-width':w,'vector-effect':'non-scaling-stroke','stroke-linecap':'round'});
+  // traces
+  let ta='',tb='',on=false;
+  if(sol){const D=span(),N=Math.max(2,Math.ceil(D/2));for(let i=0;i<=N;i++){const q=pose(toX(angAt(D*i/N)));const a=P(q.A);ta+=(i==0?'M':'L')+a[0]+' '+a[1];
+    if(q.B){const b=P(q.B);tb+=(on?'L':'M')+b[0]+' '+b[1];on=true}else on=false}}
+  g.append(el('path',{d:ta,fill:'none',stroke:c('--servo'),'stroke-dasharray':'4 5',opacity:.45,...sw(1.5)}));
+  g.append(el('path',{d:tb,fill:'none',stroke:c('--flap'),'stroke-dasharray':'4 5',opacity:.55,...sw(1.5)}));
+  const X=toX(sa),q=pose(X),o1=P(S.O1),o2=P(S.O2),a=P(q.A);
+  // servo body
+  g.append(el('rect',{x:o1[0]-14,y:o1[1]-10,width:40,height:20,rx:3,fill:c('--servo'),opacity:.15}));
+  const lbl=(p,t,col,dx,dy)=>{const e=el('text',{x:p[0]+dx*k,y:p[1]+dy*k,fill:col,'font-size':13*k,'font-family':'IBM Plex Sans,sans-serif','font-weight':600});e.textContent=t;g.append(e)};
+  // flap plate; ghost: outline only, for the closed/open positions
+  const plate=(Bw,ghost)=>{const b=P(Bw),u=sub(b,o2),l=len(u),e=mul(u,1/l),n=[-e[1],e[0]],W=7;
+    const s0=add(o2,mul(e,-12)),s1=add(o2,mul(e,l+18));
+    const pts=[add(s0,mul(n,W)),add(s1,mul(n,W)),add(s1,mul(n,-W)),add(s0,mul(n,-W))];
+    g.append(el('polygon',{points:pts.map(p=>p.join(',')).join(' '),fill:ghost?'none':c('--flap'),opacity:ghost?.6:.22,stroke:c('--flap'),'stroke-dasharray':ghost?'3 4':'none',...sw(1.5)}));
+    return [s1,e]};
+  // Label just past the end of a ghost, pointing away from it along direction e
+  const glbl=(end,e,t,col)=>{const at=add(end,mul(e,12*k)),an=e[0]>.4?'start':e[0]<-.4?'end':'middle';
+    const tx=el('text',{x:at[0],y:at[1]+(an=='middle'?e[1]*6*k:0),fill:col,'font-size':13*k,'font-family':'IBM Plex Sans,sans-serif','font-weight':600,'text-anchor':an,'dominant-baseline':'middle'});tx.textContent=t;g.append(tx)};
+  if(sol)[[sol.sc,'закрито'],[sol.so,'відкрито']].forEach(([s,t])=>{const p=pose(toX(s));
+    // servo arm ghost
+    const pa=P(p.A),ea=mul(sub(pa,o1),1/len(sub(pa,o1)));
+    g.append(el('line',{x1:o1[0],y1:o1[1],x2:pa[0],y2:pa[1],stroke:c('--servo'),opacity:.6,'stroke-dasharray':'3 4',...sw(3)}));
+    g.append(el('circle',{cx:pa[0],cy:pa[1],r:4*k,fill:'none',stroke:c('--servo'),opacity:.6,'stroke-width':1.5*k}));
+    glbl(pa,ea,t,c('--servo'));
+    // flap ghost
+    if(!p.B)return;const [tip,e]=plate(p.B,true);glbl(tip,e,t,c('--flap'))});
+  else{const [tip,e]=plate(S.B,true);glbl(tip,e,'закрито',c('--flap'));
+    const Bo=add(S.O2,mul(dirOf(F.fo),r2())),[tip2,e2]=plate(Bo,true);glbl(tip2,e2,'відкрито',c('--flap'))}
+  if(q.B){
+    const b=P(q.B);plate(q.B,false);
+    g.append(el('line',{x1:o2[0],y1:o2[1],x2:b[0],y2:b[1],stroke:c('--flap'),...sw(5)}));
+    g.append(el('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:c('--rod'),...sw(3)}));
+  }
+  g.append(el('line',{x1:o1[0],y1:o1[1],x2:a[0],y2:a[1],stroke:c('--servo'),...sw(6)}));
+  // Only the axes can be dragged; the rod ends follow from the solution
+  const handle=(p,key,col,r,hollow)=>{const at={cx:p[0],cy:p[1],r:r*k,fill:hollow?c('--bg'):col,stroke:col,'stroke-width':3*k};
+    if(key){at.class='h';at['data-k']=key}g.append(el('circle',at))};
+  handle(o1,'O1',c('--servo'),10);handle(o2,null,c('--flap'),10);
+  handle(a,null,c('--servo'),6,true);
+  if(q.B)handle(P(q.B),null,c('--flap'),6,true);
+  lbl(o1,'вісь серво',c('--servo'),14,-14);lbl(o2,'вісь заслінки',c('--flap'),14,24);
+  // panel
+  $('xv').textContent=+sa.toFixed(1)+'°';
+  if(q.B){$('out').textContent=q.d.toFixed(1)+'°';$('mu').textContent=q.mu.toFixed(0)+'°';
+    $('ratio').textContent=Math.abs(X)>.05?'Відношення ≈ '+(q.rel/X).toFixed(2)+' (заслінка / серво)':'Відношення r₁/r₂ = '+(r1()/r2()).toFixed(2);
+    $('warn').textContent=q.mu<25?'Кут передачі малий: механізм буде тугим або заклинить':'';}
+  else{$('out').textContent='—';$('mu').textContent='—';$('ratio').textContent=' ';$('warn').textContent=sol?'У цьому положенні механізм не збирається':''}
+  $('dd').textContent=len(sub(S.O2,S.O1)).toFixed(1);
+  const f=(id,v)=>{if(document.activeElement!==$(id))$(id).value=typeof v=='number'?+v.toFixed(1):v};
+  f('r1',r1());f('r2',r2());f('L',sol?sol.L:'—');f('o1x',S.O1[0]);f('o1y',S.O1[1]);f('o2x',S.O2[0]);f('o2y',S.O2[1]);
+  f('sc',sol?sol.sc:'—');f('so',sol?sol.so:'—');f('fc',F.fc);f('fo',F.fo);
+  $('travel').textContent=sol?'Хід серво: '+Math.abs(sol.dl).toFixed(1)+'° '+(sol.dl>=0?'проти годинникової стрілки':'за годинниковою стрілкою'):'';
+  $('awarn').textContent=!sol?'Немає такої довжини тяги, з якою серво з ходом до '+TRAVEL+'° повернула б заслінку з '+F.fc+'° до '+F.fo+'°. Пересуньте серво або змініть важелі.'
+    :sol.mn<25?'Навіть з найкращою тягою кут передачі на ході падає до '+sol.mn.toFixed(0)+'°: механізм буде тугим':'';
+  chart();
+}
+function chart(){
+  const sv=$('chart'),W=sv.clientWidth||600,H=280,m={l:44,r:12,t:12,b:28};
+  sv.setAttribute('viewBox',`0 0 ${W} ${H}`);sv.replaceChildren();
+  const cs=getComputedStyle(document.documentElement),c=n=>cs.getPropertyValue(n).trim();
+  const T=(x,y,t,a)=>{const e=el('text',{x,y,fill:c('--mute'),'font-size':12,'text-anchor':a,'font-family':'IBM Plex Mono,monospace'});e.textContent=t;sv.append(e)};
+  $('tbl').innerHTML='';
+  if(!sol){T(W/2,H/2,'немає розв’язку','middle');return}
+  // Only the servo travel, closed on the left, open on the right. Flap angles are
+  // unwrapped so the curve doesn't jump between 359 and 0; the labels wrap back.
+  const D=span(),N=Math.max(2,Math.ceil(D)),data=[];let prev=null;
+  for(let i=0;i<=N;i++){const u=D*i/N;let y=flap(angAt(u));if(y!=null){if(prev!=null)y=prev+norm(y-prev);prev=y}data.push([u,y])}
+  const ys=data.filter(d=>d[1]!=null).map(d=>d[1]);
+  let lo=ys.length?Math.min(...ys)-5:0,hi=ys.length?Math.max(...ys)+5:360;const st=hi-lo>120?30:hi-lo>50?15:5;lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st;
+  const sx=u=>m.l+(D?u/D:0)*(W-m.l-m.r),sy=y=>m.t+(hi-y)/(hi-lo)*(H-m.t-m.b);
+  for(let y=lo;y<=hi;y+=st){sv.append(el('line',{x1:m.l,x2:W-m.r,y1:sy(y),y2:sy(y),stroke:c('--line')}));T(m.l-6,sy(y)+4,wrap(y)+'°','end')}
+  for(let i=0;i<=4;i++){const u=D*i/4;T(sx(u),H-8,+angAt(u).toFixed(0)+'°',i==0?'start':i==4?'end':'middle')}
+  // reference 1:1
+  const v0=data.find(d=>d[1]!=null);
+  let rl='',ron=false;if(v0)data.forEach(([u])=>{const y=v0[1]+sg()*(u-v0[0]);if(y<lo||y>hi){ron=false;return}rl+=(ron?'L':'M')+sx(u).toFixed(1)+' '+sy(y).toFixed(1);ron=true});
+  sv.append(el('path',{d:rl,fill:'none',stroke:c('--mute'),'stroke-dasharray':'3 4',opacity:.6}));
+  let d='',on=false;data.forEach(([x,y])=>{if(y==null){on=false;return}d+=(on?'L':'M')+sx(x).toFixed(1)+' '+sy(y).toFixed(1);on=true});
+  sv.append(el('path',{d,fill:'none',stroke:c('--flap'),'stroke-width':3,'stroke-linejoin':'round'}));
+  const cy=flap(sa);if(cy!=null){const near=data[Math.round(D?tu/D*N:0)];const y=near&&near[1]!=null?near[1]+norm(cy-near[1]):cy;
+    sv.append(el('circle',{cx:sx(tu),cy:sy(y),r:6,fill:c('--servo')}))}
+  T(m.l+8,m.t+12,'пунктир — 1 : 1','start');
+  let h='<tr><th>Серво</th>',r='<tr><th>Заслінка</th>';
+  for(let i=0;i<=10;i++){const a=angAt(D*i/10),q=pose(toX(a));h+=`<td>${a.toFixed(1)}°</td>`;r+=`<td>${q.B?q.d.toFixed(1)+'°':'—'}</td>`}
+  $('tbl').innerHTML=h+'</tr>'+r+'</tr>';
+}
+function world(ev){const st=$('stage'),pt=st.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;const p=pt.matrixTransform(st.getScreenCTM().inverse());return[Math.round(p.x*2)/2,-Math.round(p.y*2)/2]}
+// After any change the servo is shown at its closed angle
+const setT=u=>{tu=Math.max(0,Math.min(span(),u));sa=angAt(tu);$('x').value=tu};
+const update=()=>{recompute();$('x').max=span();$('x').disabled=!sol;setT(0);draw()};
+$('stage').addEventListener('pointerdown',ev=>{const k=ev.target.dataset&&ev.target.dataset.k;if(!k)return;
+  stop();drag={k};$('stage').setPointerCapture(ev.pointerId);ev.preventDefault()});
+$('stage').addEventListener('pointermove',ev=>{if(!drag)return;G[drag.k]=world(ev);update()});
+const end=()=>{if(drag){drag=null;save();draw()}};
+$('stage').addEventListener('pointerup',end);$('stage').addEventListener('pointercancel',end);
+$('x').max=span();$('x').disabled=!sol;setT(0);
+$('x').addEventListener('input',e=>{setT(+e.target.value);stop();draw()});
+// Zoom about the centre of the view; home fits the whole mechanism
+const zoom=f=>{const cx=vb[0]+vb[2]/2,cy=vb[1]+vb[3]/2;vb=[cx-vb[2]*f/2,cy-vb[3]*f/2,vb[2]*f,vb[3]*f];draw()};
+$('zin').onclick=()=>zoom(1/1.25);
+$('zout').onclick=()=>zoom(1.25);
+$('home').onclick=()=>{fit();draw()};
+function stop(){playing=false;cancelAnimationFrame(raf);$('play').textContent='▶ Прогнати'}
+$('play').onclick=()=>{if(playing)return stop();if(!sol)return;playing=true;$('play').textContent='❚❚ Стоп';const t0=performance.now(),D=span();
+  const loop=t=>{if(!playing)return;setT(D*(1-Math.cos((t-t0)/900))/2);draw();raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop)};
+const num=id=>{const v=parseFloat($(id).value.replace(',','.'));return isFinite(v)?v:null};
+['r1','r2'].forEach(id=>$(id).addEventListener('change',()=>{const v=num(id);if(v>0)G[id]=v;save();fit();update()}));
+function setPos(){const n=[num('o1x'),num('o1y')];if(n.some(v=>v==null))return;
+  G.O1=[n[0],n[1]];save();fit();update()}
+['o1x','o1y'].forEach(id=>$(id).addEventListener('change',setPos));
+['fc','fo'].forEach(id=>$(id).addEventListener('change',()=>{const v=num(id);if(v!=null)F[id]=+wrap(v).toFixed(1);save();update()}));
+const goto=u=>{setT(u);stop();draw()};
+$('goC').onclick=()=>goto(0);
+$('goO').onclick=()=>goto(span());
+const ro=new ResizeObserver(()=>{fit();draw()});ro.observe($('stage'));
+new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+}
+</script>
+</body>
+</html>
