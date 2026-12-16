@@ -15,8 +15,8 @@ static const int switchClosePin = 5;   // ModeSwitch pin 3, LOW when the switch 
 static const int switchOpenPin = 6;    // ModeSwitch pin 1, LOW when the switch is in "open"
 
 // Servo angles for fully closed and fully open
-static const int servoClosedAngle = 0;
-static const int servoOpenAngle = 90;
+static const int servoClosedAngle = 130;
+static const int servoOpenAngle = 55;
 
 // Auto mode: servo fully open below 100 C, fully closed above 400 C
 static const float servoOpenTemp = 100;
